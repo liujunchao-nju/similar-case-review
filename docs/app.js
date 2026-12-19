@@ -51,6 +51,31 @@ function render() {
       "已检出 " + rows.length + " 条，" + (missing.length
       ? "未进入候选的目标为 " + missing.join("、") : "全部预设目标已进入候选。"));
   }
+  const scored = auto && !unknown;
+  el("download").hidden = !scored;
+  el("metrics").replaceChildren();
+  if (scored) {
+    const ranked = rows.map(row => row[0]);
+    const hits = ranked.filter(id => q.expected.includes(id));
+    const lost = hits.filter(id => !direct.includes(id));
+    const rr = hits.length ? 1 / (ranked.indexOf(hits[0]) + 1) : 0;
+    put("strong", el("metrics"), "目标召回 " + hits.length + "/" + q.expected.length
+      + "　前 " + limit + " 位查准 " + hits.length + "/" + limit + "　首个目标排名倒数 " + rr.toFixed(3));
+    put("small", el("metrics"), "已检出，但复核后未列为直接对应的目标有 " + (lost.join("、") || "0 条")
+      + "。只计算这道虚构题，空位按未命中计。");
+    el("download").onclick = () => {
+      const run = {question:q.id, k:limit, expected:q.expected, ranked, direct};
+      const blob = new Blob([JSON.stringify(run, null, 2)], {type:"application/json"});
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = q.id + "-top" + limit + ".json";
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    };
+  } else {
+    el("download").onclick = null;
+    el("metrics").textContent = "模拟状态或事实不足时暂停评分和导出。";
+  }
   el("results").replaceChildren();
   for (const [id, score, grade, reason] of rows) {
     const record = lab.cases[id];

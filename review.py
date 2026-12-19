@@ -95,6 +95,29 @@ def review(question, cases, limit):
     return rows
 
 
+def score_ranking(expected, ranked, direct, limit):
+    """Binary relevance at fixed K. Unfilled ranks count as zero precision."""
+    if type(limit) is not int or limit < 1 or len(ranked) > limit:
+        raise ValueError("候选数量或上限无效")
+    for group in (expected, ranked, direct):
+        if not isinstance(group, list) or not all(isinstance(i, str) and i for i in group):
+            raise ValueError("编号必须为非空字符串组成的列表")
+        if len(set(group)) != len(group):
+            raise ValueError("编号重复")
+    targets = set(expected)
+    if not targets or not set(direct) <= set(ranked):
+        raise ValueError("目标不能为空，直接对应项须来自候选")
+    hits = [i for i, key in enumerate(ranked, 1) if key in targets]
+    return {
+        "precision_at_k": len(hits) / limit,
+        "recall_at_k": len(hits) / len(targets),
+        "reciprocal_rank_at_k": 1 / hits[0] if hits else 0.0,
+        "retrieval_misses": sorted(targets.difference(ranked)),
+        "review_losses": sorted(targets.intersection(ranked).difference(direct)),
+        "unexpected_direct": sorted(set(direct).difference(targets)),
+    }
+
+
 def evaluate(question, cases, limit, rounds):
     if rounds < 2:
         raise ValueError("至少重复两轮")
@@ -105,6 +128,9 @@ def evaluate(question, cases, limit, rounds):
     expected = set(question["expected"])
     return {
         "rows": rows,
+        "run": {"question": question["id"], "k": limit, "expected": question["expected"],
+                "ranked": list(sequences[0]), "direct": direct},
+        "metrics": score_ranking(question["expected"], list(sequences[0]), direct, limit),
         "state": state(rows),
         "stable": len(set(sequences)) == 1 if any(sequences) else None,
         "hit": bool(expected.intersection(sequences[0])),
@@ -143,6 +169,11 @@ def report(data, limit=4, rounds=3):
             lines.append(f"| {cell(key)} | {score} | {grade} | {cell(reason)} |")
         if not result["rows"]:
             lines.append("| 空 | 0 | 无候选 | 没有相同字对 |")
+        scores = result["metrics"]
+        lines.extend(["", f'前 {limit} 位查准率 {scores["precision_at_k"]:.1%}，'
+                      f'目标召回率 {scores["recall_at_k"]:.1%}，'
+                      f'首个目标的排名倒数 {scores["reciprocal_rank_at_k"]:.3f}。'
+                      f'进入候选后未列为直接对应的目标有 {join(scores["review_losses"])}。'])
         lines.append("")
     n = len(data["questions"])
     check = f'{totals["stable"]}/{totals["eligible"]}' if totals["eligible"] else "不适用"
