@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="zh-CN">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="用六条虚构记录体验类案复核，查看60道口语题两种排序的匿名对照。">
+<title>类案审查实验室 · 刘俊超</title>
+<link rel="stylesheet" href="style.css">
+<header><nav><b>类案审查实验室</b><a href="#study">60 题实测</a><a href="https://github.com/liujunchao-nju/similar-case-review">项目复盘</a></nav></header>
+<main>
+<div class="hero">
+<div><h1>还了相机，怎么还在扣费？</h1>
+<p>先看排第一的记录。它和提问很像，可双方到底在争什么？</p></div>
+<svg aria-hidden="true" viewBox="0 0 232 138" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linejoin="round">
+<path d="M23 124H216M52 124V15H181L204 28V124M181 15V124M53 51H180M53 87H180M97 15V124M138 15V124" fill="#f4fbf7"/>
+<path d="M62 26h14m-14 6h14m31-6h14m-14 6h14m31-6h14m-14 6h14M62 98h14m-14 6h14m31-6h14m-14 6h14m31-6h14m-14 6h14"/>
+<rect x="97" y="51" width="41" height="36" fill="#edbb65"/>
+<g id="door"><rect x="112" y="67" width="13" height="10" rx="2"/><path d="M114 67v-4a4.5 4.5 0 0 1 9 0v4"/></g>
+<g fill="#faf8ef"><path d="M14 74h14l5-9h23l5 9h18v40H14z"/><circle cx="47" cy="94" r="15"/><circle cx="47" cy="94" r="9" fill="#bcded4"/><path d="M20 82h10"/></g>
+<circle cx="183" cy="96" r="28" fill="#fffdf8"/><path d="M183 76v20l13 6M176 62h14m-7 0v6"/>
+</svg>
+</div>
+<section class="workspace" aria-label="虚构练习">
+<aside>
+<h2>换个问法试试</h2>
+<div id="topics" role="group" aria-label="虚构问题"></div>
+<blockquote id="question"></blockquote>
+<p id="tags"></p>
+<label><input type="checkbox" id="unknown"> 暂时无法核实柜门状态</label>
+<h3>最多看几条候选？</h3>
+<div id="limit" role="group" aria-label="候选数量"></div>
+<p class="tip">试试从 1 改到 4，再看第 6 条。点开记录，可核对原话和复核理由。</p>
+<button id="reset">恢复初始问题</button>
+</aside>
+<div class="sheet">
+<div class="sheet-top"><h2>逐条复核</h2><select id="run" aria-label="模拟检索状态"><option value="auto">正常检索</option><option value="not_run">模拟未执行</option><option value="no_candidates">模拟零候选</option></select></div>
+<div id="summary" role="status"></div>
+<div id="results"></div>
+<p class="tip">分数是共有的不同相邻字对数。系统按人工标注筛选，所有记录均为虚构，不构成类案认定或法律意见。</p>
+</div></section>
+<section id="study">
+<div><h2>60 道口语题，多看几条有用吗？</h2>
+<p>个人离线索引的匿名统计。每题预先指定一个目标，只在目标所属类别内看排名。与上面的虚构练习分开计量。</p></div>
+<div class="filters"><select id="kind" aria-label="目标类别"></select><div id="cut" role="group" aria-label="每类排名上限"></div></div>
+<div id="bars" aria-live="polite"></div>
+<p id="analysis"></p>
+<p>加权排序下，前 8 条遗漏的 7 个目标中，5 个排在第 17、27、33、44、51 位，另 2 个和问题没有共同检索词。后两题即使读完这次返回的所有记录，也找不到目标。</p>
+<a href="https://github.com/liujunchao-nju/similar-case-review/blob/main/docs/evaluation.md">查阅评测方法与局限</a>
+</section>
+<footer>刘俊超 · 个人学习项目　<a href="https://github.com/liujunchao-nju/similar-case-review/blob/main/DISCLAIMER.md">免责声明</a></footer>
+</main>
+<noscript>请启用 JavaScript 查看互动练习，或打开项目复盘阅读静态报告。</noscript>
+<script src="data.js"></script><script src="app.js"></script></html>
