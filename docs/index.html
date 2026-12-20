@@ -35,6 +35,9 @@
 <div class="sheet-top"><h2>逐条复核</h2><select id="run" aria-label="模拟检索状态"><option value="auto">正常检索</option><option value="not_run">模拟未执行</option><option value="no_candidates">模拟零候选</option></select></div>
 <div id="summary" role="status"></div>
 <div id="metrics" aria-live="polite"></div>
+<div id="pair" aria-live="polite"></div>
+<label id="omitOption"><input type="checkbox" id="omit"> 模拟报告漏列第一条直接对应记录</label>
+<button type="button" id="expandReasons" aria-expanded="false">展开全部复核依据</button>
 <button id="download" type="button">导出本轮 JSON</button>
 <div id="results"></div>
 <p class="tip">分数是共有的不同相邻字对数。系统按人工标注筛选，所有记录均为虚构，不构成类案认定或法律意见。</p>

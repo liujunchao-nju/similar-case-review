@@ -22,3 +22,11 @@ details p{margin:0 0 15px 54px;color:#354f59;font-size:15px}
 #metrics small {display:block;font-size:.8rem}
 #download {margin-bottom:.8rem}
 #download[hidden] {display:none}
+
+#pair:not(:empty){padding:.8rem 1rem;background:#eff4f1;border-left:3px solid var(--teal);margin-bottom:1rem;font-size:.91rem}
+#pair div{display:grid;grid-template-columns:5.5em 1fr auto;gap:.5rem;padding:.32rem 0}
+#pair small{display:block;color:var(--muted)}
+#omitOption:not([hidden]){display:block;font-size:.9rem;margin-bottom:.65rem}
+#omitOption[hidden]{display:none}
+#expandReasons{margin-bottom:.7rem}
+@media(max-width:560px){#pair div{grid-template-columns:1fr auto}#pair div span:first-of-type{grid-row:2;grid-column:span 2}}

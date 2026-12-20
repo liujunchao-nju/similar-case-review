@@ -35,3 +35,13 @@ class RankingTests(unittest.TestCase):
     def test_reject_changed_target(self):
         with self.assertRaises(ValueError):
             replay(dict(question="Q1", expected=["B01"], ranked=["B01"], direct=["B01"], k=1))
+
+class OmissionExperiment(unittest.TestCase):
+    def test_same_ranked_list_different_final_set(self):
+        data = review.load()
+        question = data["questions"][1]
+        run = review.evaluate(question, data["cases"], 4, 2)["run"]
+        dropped = dict(run, direct=run["direct"][1:])
+        self.assertEqual(replay(run)["recall_at_k"], replay(dropped)["recall_at_k"])
+        self.assertEqual(replay(dropped)["review_losses"], [run["direct"][0]])
+        self.assertFalse(replay(dropped)["retrieval_misses"])
