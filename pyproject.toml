@@ -1,0 +1,27 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "similar-case-review"
+version = "0.2.0"
+description = "类案审查检索评测与失败归因 Harness：倒排索引 BM25、hybrid 检索、NDCG@K 与零依赖 MCP Server"
+readme = "README.md"
+requires-python = ">=3.9"
+license = { text = "MIT" }
+authors = [{ name = "刘俊超", email = "junchao.liu@smail.nju.edu.cn" }]
+keywords = ["legaltech", "legal-retrieval", "bm25", "benchmark", "similar-case", "mcp"]
+dependencies = []
+
+[project.optional-dependencies]
+dev = ["pytest>=7.0"]
+
+[project.urls]
+Homepage = "https://github.com/liujunchao-nju/similar-case-review"
+Issues = "https://github.com/liujunchao-nju/similar-case-review/issues"
+
+[project.scripts]
+similar-case-review = "review:main"
+
+[tool.setuptools]
+py-modules = ["review", "replay", "mcp_server"]

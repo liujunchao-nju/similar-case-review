@@ -1,8 +1,9 @@
 """Replay a small fictional retrieval exercise. Only the evaluator reads labels."""
 
 import argparse
-from collections import Counter
+from collections import Counter, defaultdict
 import json
+import math
 from pathlib import Path
 import re
 import unicodedata
@@ -68,6 +69,132 @@ def retrieve(text, cases, limit):
     scores = [(len(query & pairs(c["text"])), c) for c in cases]
     ranked = sorted(scores, key=lambda pair: (-pair[0], pair[1]["id"]))
     return [(score, c) for score, c in ranked if score][:limit]
+
+
+def _bigram_counts(text):
+    clean = unicodedata.normalize("NFKC", text).casefold()
+    counts = Counter()
+    for word in re.findall(r"\w+", clean):
+        for i in range(len(word) - 1):
+            counts[word[i : i + 2]] += 1
+    return counts
+
+
+class SearchIndex:
+    """纯标准库倒排二元索引 + BM25（IDF 与长度归一化），将大规模检索从 O(N*L) 降至亚毫秒级。"""
+
+    def __init__(self, cases, k1=1.5, b=0.75):
+        self.cases = list(cases)
+        self.n_docs = len(self.cases)
+        self.k1 = k1
+        self.b = b
+        self.postings = defaultdict(list)
+        self.doc_lens = []
+        for idx, case in enumerate(self.cases):
+            counts = _bigram_counts(case["text"])
+            dlen = sum(counts.values())
+            self.doc_lens.append(dlen)
+            for term, tf in counts.items():
+                self.postings[term].append((idx, tf))
+        self.avgdl = (sum(self.doc_lens) / self.n_docs) if self.n_docs else 1.0
+        self.idf = {
+            term: math.log(1.0 + (self.n_docs - len(plist) + 0.5) / (len(plist) + 0.5))
+            for term, plist in self.postings.items()
+        }
+
+    def search_bm25(self, text, limit=4):
+        if limit < 1:
+            raise ValueError("候选数必须为正")
+        if not self.n_docs:
+            return []
+        q_terms = pairs(text)
+        scores = defaultdict(float)
+        for term in q_terms:
+            plist = self.postings.get(term)
+            if not plist:
+                continue
+            idf = self.idf[term]
+            for doc_idx, tf in plist:
+                dlen = self.doc_lens[doc_idx]
+                denom = tf + self.k1 * (1.0 - self.b + self.b * (dlen / self.avgdl))
+                scores[doc_idx] += idf * ((tf * (self.k1 + 1.0)) / denom)
+        ranked = sorted(scores.items(), key=lambda item: (-item[1], self.cases[item[0]]["id"]))
+        return [(score, self.cases[doc_idx]) for doc_idx, score in ranked[:limit]]
+
+
+def retrieve_bm25(text, index_or_cases, limit=4):
+    index = index_or_cases if isinstance(index_or_cases, SearchIndex) else SearchIndex(index_or_cases)
+    return index.search_bm25(text, limit)
+
+
+def retrieve_hybrid(text, index_or_cases, limit=4, *, issue=None, relation=None, fact=None):
+    """BM25 + 结构化争点/法律关系/关键事实槽位加权。"""
+    index = index_or_cases if isinstance(index_or_cases, SearchIndex) else SearchIndex(index_or_cases)
+    base = {c["id"]: (s, c) for s, c in index.search_bm25(text, limit=max(limit * 3, index.n_docs))}
+    if not base:
+        return []
+    scored = []
+    for cid, (bm25_score, c) in base.items():
+        boost = 0.0
+        if issue and issue != "未知" and c.get("issue") == issue:
+            boost += 2.0
+        if relation and relation != "未知" and c.get("relation") == relation:
+            boost += 1.5
+        if fact and fact != "未知" and c.get("fact") == fact:
+            boost += 1.0
+        scored.append((bm25_score + boost, c))
+    scored.sort(key=lambda pair: (-pair[0], pair[1]["id"]))
+    return scored[:limit]
+
+
+def ndcg_at_k(expected, ranked, limit):
+    """计算二元相关度的 NDCG@K。"""
+    if type(limit) is not int or limit < 1:
+        raise ValueError("limit 必须为正整数")
+    targets = set(expected)
+    if not targets:
+        raise ValueError("expected 不能为空")
+    dcg = sum(1.0 / math.log2(i + 1) for i, key in enumerate(ranked[:limit], 1) if key in targets)
+    ideal_hits = min(len(targets), limit)
+    idcg = sum(1.0 / math.log2(i + 1) for i in range(1, ideal_hits + 1))
+    return round(dcg / idcg, 6) if idcg else 0.0
+
+
+def compare_methods(data, limit=4):
+    """对比 char-bigram / BM25 / hybrid 三种策略的平均查准、召回、MRR、NDCG 与四阶段归因。"""
+    cases = data["cases"]
+    questions = data["questions"]
+    index = SearchIndex(cases)
+    summary = {}
+    for method in ("bigram", "bm25", "hybrid"):
+        precisions, recalls, mrrs, ndcgs = [], [], [], []
+        misses = Counter()
+        for q in questions:
+            if method == "bigram":
+                hits = retrieve(q["text"], cases, limit)
+            elif method == "bm25":
+                hits = retrieve_bm25(q["text"], index, limit)
+            else:
+                hits = retrieve_hybrid(q["text"], index, limit, issue=q["issue"], relation=q["relation"], fact=q["fact"])
+            ranked = [c["id"] for _, c in hits]
+            direct = [c["id"] for _, c in hits if classify(q["issue"], q["fact"], q["relation"], c)[0] == "直接"]
+            m = score_ranking(q["expected"], ranked, direct, limit)
+            precisions.append(m["precision_at_k"])
+            recalls.append(m["recall_at_k"])
+            mrrs.append(m["reciprocal_rank_at_k"])
+            ndcgs.append(ndcg_at_k(q["expected"], ranked, limit))
+            misses["retrieval_miss"] += len(m["retrieval_misses"])
+            misses["review_loss"] += len(m["review_losses"])
+            misses["unexpected_direct"] += len(m["unexpected_direct"])
+        n = len(questions) or 1
+        summary[method] = {
+            "precision_at_k": round(sum(precisions) / n, 4),
+            "recall_at_k": round(sum(recalls) / n, 4),
+            "mrr_at_k": round(sum(mrrs) / n, 4),
+            "ndcg_at_k": round(sum(ndcgs) / n, 4),
+            "failure_counts": dict(misses),
+        }
+    return {"limit": limit, "questions": len(questions), "methods": summary}
 
 
 def classify(issue, fact, relation, case):
@@ -185,21 +312,25 @@ def report(data, limit=4, rounds=3):
     return "\n".join(lines)
 
 
-if __name__ == "__main__":
+def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--input", type=Path, default=SAMPLE)
     parser.add_argument("--limit", type=int, default=4)
     parser.add_argument("--rounds", type=int, default=3)
     parser.add_argument("--question", help="只查看指定题号，例如 Q3")
     parser.add_argument("--json", action="store_true", help="输出结构化结果")
+    parser.add_argument("--compare", action="store_true", help="对比 bigram / BM25 / hybrid 指标")
     parser.add_argument("--status-demo", action="store_true", help="显示检索未执行等六种状态")
-    args = parser.parse_args()
+    args = parser.parse_args(argv)
     if args.limit < 1 or args.rounds < 2:
         parser.error("候选数至少为 1，重复轮数至少为 2")
     data = load(args.input)
     if args.status_demo:
         print(json.dumps(STATES, ensure_ascii=False, indent=2))
-        parser.exit()
+        return 0
+    if args.compare:
+        print(json.dumps(compare_methods(data, args.limit), ensure_ascii=False, indent=2))
+        return 0
     if args.question:
         data["questions"] = [q for q in data["questions"] if q["id"] == args.question]
         if not data["questions"]:
@@ -209,3 +340,8 @@ if __name__ == "__main__":
                           for q in data["questions"]}, ensure_ascii=False, indent=2))
     else:
         print(report(data, args.limit, args.rounds), end="")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
